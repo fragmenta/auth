@@ -3,7 +3,6 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/subtle"
-	"fmt"
 )
 
 // RandomToken generates a random token 32 bytes long,
@@ -14,11 +13,8 @@ func RandomToken(args ...int) []byte {
 		length = args[0]
 	}
 	b := make([]byte, length)
-	_, err := rand.Read(b)
-	if err != nil {
-		fmt.Println("error reading random token:", err)
-		return nil
-	}
+	// rand.Read() never returns an error, it crashes the program if the OS random source fails
+	rand.Read(b)
 	return b
 }
 
