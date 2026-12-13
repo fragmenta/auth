@@ -118,9 +118,13 @@ func SessionGet(request *http.Request) (SessionStore, error) {
 	return s, nil
 }
 
-// ClearSession clears the current session cookie
+// ClearSession clears the current session cookie, and drops any other cookies set on this response.
+// Use Clear on a session store instead to remove only the session cookie.
 func ClearSession(w http.ResponseWriter) {
-	// First delete all Set-Cookie headers so we only have one
+	// Deliberately delete ALL Set-Cookie headers on this response, not just the session cookie.
+	// This is called on failure (logout, an invalid session or a failed check), so no cookie
+	// set earlier in handling this request should reach the browser, and the only cookie
+	// sent is the one below which removes the session.
 	w.Header().Del("Set-Cookie")
 
 	cookie := &http.Cookie{
