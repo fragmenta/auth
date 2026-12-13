@@ -45,6 +45,21 @@ var SecureCookies = false
 // SameSite sets the SameSite attribute of the session cookie, defaults to Lax.
 var SameSite = http.SameSiteLaxMode
 
+// ErrNotConfigured is returned when HMACKey or SecretKey are missing or invalid.
+var ErrNotConfigured = errors.New("auth: keys not configured")
+
+// CheckKeys returns an error if HMACKey or SecretKey are not set to valid keys.
+// Apps should call this on startup after setting the keys, and refuse to start if it fails.
+func CheckKeys() error {
+	if len(SecretKey) != 32 {
+		return fmt.Errorf("%w: SecretKey must be 32 bytes, got %d", ErrNotConfigured, len(SecretKey))
+	}
+	if len(HMACKey) < 32 {
+		return fmt.Errorf("%w: HMACKey must be at least 32 bytes, got %d", ErrNotConfigured, len(HMACKey))
+	}
+	return nil
+}
+
 // SessionStore is the interface for a session store.
 type SessionStore interface {
 	Get(string) string
@@ -60,27 +75,38 @@ type CookieSessionStore struct {
 	values map[string]string
 }
 
-// Session loads the current sesions or returns a new blank session.
+// Session loads the current session or returns a new blank session.
+// A missing or invalid cookie is not an error, but missing or invalid keys are.
 func Session(writer http.ResponseWriter, request *http.Request) (SessionStore, error) {
 
-	s, err := SessionGet(request)
-	if err != nil {
-		return s, nil
+	if err := CheckKeys(); err != nil {
+		return newSession(), err
 	}
 
+	// Ignore errors loading the cookie, and start a new session instead
+	s, _ := SessionGet(request)
 	return s, nil
+}
+
+// newSession returns a new blank session.
+func newSession() *CookieSessionStore {
+	return &CookieSessionStore{
+		values: make(map[string]string, 0),
+	}
 }
 
 // SessionGet loads the current session (if any)
 func SessionGet(request *http.Request) (SessionStore, error) {
 
 	// Return the current session store from cookie or a new one if none found
-	s := &CookieSessionStore{
-		values: make(map[string]string, 0),
+	s := newSession()
+
+	if err := CheckKeys(); err != nil {
+		return s, err
 	}
 
-	if len(HMACKey) == 0 || len(SecretKey) == 0 || len(SessionTokenKey) == 0 {
-		return s, errors.New("auth: secrets not initialised")
+	if len(SessionTokenKey) == 0 {
+		return s, errors.New("auth: session token key not set")
 	}
 
 	// Check if the session exists and load it
@@ -188,8 +214,11 @@ func (s *CookieSessionStore) Clear(writer http.ResponseWriter) {
 // Encode a given value in the session cookie.
 func (s *CookieSessionStore) Encode(name string, value interface{}, hashKey []byte, secretKey []byte) (string, error) {
 
-	if name == "" || hashKey == nil || secretKey == nil {
-		return "", errors.New("auth: encode keys not set")
+	if name == "" {
+		return "", errors.New("auth: encode name not set")
+	}
+	if len(secretKey) != 32 || len(hashKey) < 32 {
+		return "", ErrNotConfigured
 	}
 
 	// Serialize
@@ -231,8 +260,11 @@ func (s *CookieSessionStore) Encode(name string, value interface{}, hashKey []by
 // Decode the value in the session cookie.
 func (s *CookieSessionStore) Decode(name string, hashKey []byte, secretKey []byte, value string, dst interface{}) error {
 
-	if name == "" || hashKey == nil || secretKey == nil {
-		return errors.New("auth: decode keys not set")
+	if name == "" {
+		return errors.New("auth: decode name not set")
+	}
+	if len(secretKey) != 32 || len(hashKey) < 32 {
+		return ErrNotConfigured
 	}
 
 	if MaxCookieSize != 0 && len(value) > MaxCookieSize {

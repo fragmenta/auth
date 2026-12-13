@@ -40,7 +40,10 @@ func AuthenticityToken(writer http.ResponseWriter, request *http.Request) (strin
 	if secret == "" {
 		secret = BytesToBase64(RandomToken(TokenLength))
 		session.Set(SessionTokenKey, secret)
-		session.Save(writer)
+		err = session.Save(writer)
+		if err != nil {
+			return "", err
+		}
 	}
 
 	// Now from secret, generate a secure token for this request
