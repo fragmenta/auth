@@ -14,8 +14,10 @@ import (
 // This secure cookie code is based on Gorilla secure cookie
 // but with mandatory AES-GCM encryption.
 
-// MaxAge is the age in seconds of a cookie before it expires, default 60 days.
-var MaxAge = 86400 * 60
+// MaxAge is the age in seconds of a cookie before it expires, default 7 days.
+// It sets both the browser cookie expiry and the server-side age limit on decode.
+// If set to 0, the cookie lasts for the browser session and has no server-side limit.
+var MaxAge = 86400 * 7
 
 // MaxCookieSize is the maximum length of a cookie in bytes, defaults to 4096.
 var MaxCookieSize = 4096
@@ -36,7 +38,12 @@ var SessionUserKey = "user_id"
 var SessionTokenKey = "authenticity_token"
 
 // SecureCookies is true if we use secure https cookies.
+// This should be set to true in production, so that the session cookie
+// is only ever sent over https. It defaults to false for local development over http.
 var SecureCookies = false
+
+// SameSite sets the SameSite attribute of the session cookie, defaults to Lax.
+var SameSite = http.SameSiteLaxMode
 
 // SessionStore is the interface for a session store.
 type SessionStore interface {
@@ -91,10 +98,13 @@ func ClearSession(w http.ResponseWriter) {
 	w.Header().Del("Set-Cookie")
 
 	cookie := &http.Cookie{
-		Name:   SessionName,
-		Value:  "",
-		MaxAge: -1,
-		Path:   "/",
+		Name:     SessionName,
+		Value:    "",
+		MaxAge:   -1,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   SecureCookies,
+		SameSite: SameSite,
 	}
 
 	http.SetCookie(w, cookie)
@@ -150,8 +160,9 @@ func (s *CookieSessionStore) Save(writer http.ResponseWriter) error {
 		Value:    encrypted,
 		HttpOnly: true,
 		Secure:   SecureCookies,
+		SameSite: SameSite,
 		Path:     "/",
-		Expires:  time.Now().AddDate(0, 0, 7), // Expires in seven days
+		MaxAge:   MaxAge,
 	}
 
 	http.SetCookie(writer, cookie)
@@ -162,10 +173,13 @@ func (s *CookieSessionStore) Save(writer http.ResponseWriter) error {
 // Clear the session values from the cookie.
 func (s *CookieSessionStore) Clear(writer http.ResponseWriter) {
 	cookie := &http.Cookie{
-		Name:   SessionName,
-		Value:  "",
-		MaxAge: -1,
-		Path:   "/",
+		Name:     SessionName,
+		Value:    "",
+		MaxAge:   -1,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   SecureCookies,
+		SameSite: SameSite,
 	}
 
 	http.SetCookie(writer, cookie)

@@ -50,7 +50,7 @@ func VerifyMAC(h hash.Hash, value []byte, mac []byte) error {
 	if subtle.ConstantTimeCompare(mac, m) == 1 {
 		return nil
 	}
-	return fmt.Errorf("Invalid MAC:%s", string(m))
+	return fmt.Errorf("auth: invalid MAC")
 }
 
 // encodeBase64 encodes a value using base64.
