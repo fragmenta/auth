@@ -232,3 +232,24 @@ func TestCanDoNilResource(t *testing.T) {
 		t.Errorf("can: manage nil resource allowed for superadmin, want error")
 	}
 }
+
+// Test that an owner-only ability on Anything still checks ownership
+func TestCanDoOwnerAnything(t *testing.T) {
+	const Contributor = 50
+	contributor := &user{id: 7, role: Contributor}
+	AuthoriseOwner(Contributor, UpdateResource, Anything)
+
+	owned := &page{owner: 7, table: PagesTable}
+	if err := Update(owned, contributor); err != nil {
+		t.Errorf("can: update owned page refused: %s", err)
+	}
+
+	other := &page{owner: 8, table: PagesTable}
+	if err := Update(other, contributor); err == nil {
+		t.Errorf("can: update page owned by another user allowed, want error")
+	}
+
+	if err := Destroy(owned, contributor); err == nil {
+		t.Errorf("can: destroy allowed by update ability, want error")
+	}
+}

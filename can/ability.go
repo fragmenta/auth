@@ -86,10 +86,6 @@ func (a *Ability) CheckOwner() bool {
 	if a.verb == CreateResource || a.verb == ListResource {
 		return false
 	}
-	// If the resource is anything, we do not check ownership
-	if a.identifier == Anything {
-		return false
-	}
 	// If the ability does not require ownership, return false
 	return a.ownership
 }
