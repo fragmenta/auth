@@ -39,6 +39,10 @@ const (
 // Do returns an error if this action is not allowed, or nil if it is allowed
 func Do(v Verb, r Resource, u User) error {
 
+	if u == nil || r == nil {
+		return fmt.Errorf("can: invalid user or resource")
+	}
+
 	// Check abilities for a match
 	mu.RLock()
 	defer mu.RUnlock()
@@ -50,8 +54,8 @@ func Do(v Verb, r Resource, u User) error {
 		}
 	}
 
-	// If we reach here, no matching authorisation was found - note u may be nil
-	return fmt.Errorf("can: no authorisation for action:%v %v %v", v, r, u)
+	// If we reach here, no matching authorisation was found
+	return fmt.Errorf("can: no authorisation for action:%v resource:%s user:%d", v, r.ResourceID(), u.UserID())
 }
 
 // The following are wrapper functions for can.Do to provide a more elegant interface
