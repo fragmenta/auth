@@ -80,7 +80,7 @@ type CookieSessionStore struct {
 func Session(writer http.ResponseWriter, request *http.Request) (SessionStore, error) {
 
 	if err := CheckKeys(); err != nil {
-		return newSession(), err
+		return NewSession(), err
 	}
 
 	// Ignore errors loading the cookie, and start a new session instead
@@ -88,8 +88,10 @@ func Session(writer http.ResponseWriter, request *http.Request) (SessionStore, e
 	return s, nil
 }
 
-// newSession returns a new blank session.
-func newSession() *CookieSessionStore {
+// NewSession returns a new blank session, ignoring any session cookie on the request.
+// Use it instead of Session when logging a user in, so that values from before login,
+// such as the authenticity token secret, are not kept.
+func NewSession() *CookieSessionStore {
 	return &CookieSessionStore{
 		values: make(map[string]string, 0),
 	}
@@ -99,7 +101,7 @@ func newSession() *CookieSessionStore {
 func SessionGet(request *http.Request) (SessionStore, error) {
 
 	// Return the current session store from cookie or a new one if none found
-	s := newSession()
+	s := NewSession()
 
 	if err := CheckKeys(); err != nil {
 		return s, err

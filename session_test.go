@@ -165,3 +165,49 @@ func TestAuthenticityTokenRoundTrip(t *testing.T) {
 		t.Errorf("CheckAuthenticityToken() err = %v, want nil", err)
 	}
 }
+
+// TestNewSessionDropsPlantedSecret tests that a session started with NewSession
+// does not keep an authenticity token secret from the session cookie on the request.
+func TestNewSessionDropsPlantedSecret(t *testing.T) {
+	setKeys(t, RandomToken(32), RandomToken(32))
+
+	// Plant a session with a known secret, as an attacker might
+	planted := NewSession()
+	planted.Set(SessionTokenKey, "planted-secret")
+	w := httptest.NewRecorder()
+	if err := planted.Save(w); err != nil {
+		t.Fatalf("Save() err = %v", err)
+	}
+	c := sessionCookie(w)
+	if c == nil {
+		t.Fatal("Save() set no session cookie")
+	}
+
+	// Log in with a new session, as a login handler should
+	s := NewSession()
+	s.Set(SessionUserKey, "42")
+	w = httptest.NewRecorder()
+	if err := s.Save(w); err != nil {
+		t.Fatalf("Save() err = %v", err)
+	}
+
+	got, err := SessionGet(requestWithCookie(sessionCookie(w).Value))
+	if err != nil {
+		t.Fatalf("SessionGet() err = %v", err)
+	}
+	if v := got.Get(SessionUserKey); v != "42" {
+		t.Errorf("Get(%q) = %q, want 42", SessionUserKey, v)
+	}
+	if v := got.Get(SessionTokenKey); v == "planted-secret" {
+		t.Errorf("planted authenticity token secret kept after login")
+	}
+
+	// Session on the same request would have kept the planted secret
+	old, err := Session(httptest.NewRecorder(), requestWithCookie(c.Value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := old.Get(SessionTokenKey); v != "planted-secret" {
+		t.Errorf("Session() Get(%q) = %q, want planted-secret", SessionTokenKey, v)
+	}
+}
