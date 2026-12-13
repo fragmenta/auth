@@ -9,9 +9,11 @@ import (
 
 // TODO: Add rotating cyphers on login (move to scrypt instead of bcrypt)
 
-// HashCost sets the cost of bcrypt hashes
-// - if this changes hashed passwords would need to be recalculated.
-const HashCost = 10
+// HashCost sets the cost of bcrypt hashes used by HashPassword.
+// Each hash stores the cost it was made with, so changing this does not
+// affect existing hashes, which still check correctly at their original cost.
+// Only new hashes use the new cost.
+const HashCost = 12
 
 // TokenLength sets the length of random tokens used for authenticity tokens.
 const TokenLength = 32
