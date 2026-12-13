@@ -253,3 +253,46 @@ func TestCanDoOwnerAnything(t *testing.T) {
 		t.Errorf("can: destroy allowed by update ability, want error")
 	}
 }
+
+// Test that an owner-only ManageResource ability deliberately checks ownership on create and list,
+// so a user cannot create a record they do not own, and that Authorise grants create or list without ownership.
+func TestCanDoOwnerManageCreateList(t *testing.T) {
+	const Partner = 60
+	const Agent = 61
+	partner := &user{id: 7, role: Partner}
+	agent := &user{id: 7, role: Agent}
+	AuthoriseOwner(Partner, ManageResource, PagesTable)
+	AuthoriseOwner(Agent, ManageResource, PagesTable)
+	Authorise(Agent, CreateResource, PagesTable)
+	Authorise(Agent, ListResource, PagesTable)
+
+	owned := &page{owner: 7, table: PagesTable}
+	other := &page{owner: 8, table: PagesTable}
+
+	// Owner-only manage allows create and list only on records the user owns
+	if err := Create(owned, partner); err != nil {
+		t.Errorf("can: create owned page refused: %s", err)
+	}
+	if err := Create(other, partner); err == nil {
+		t.Errorf("can: create page owned by another user allowed, want error")
+	}
+	if err := List(owned, partner); err != nil {
+		t.Errorf("can: list owned page refused: %s", err)
+	}
+	if err := List(other, partner); err == nil {
+		t.Errorf("can: list page owned by another user allowed, want error")
+	}
+
+	// Adding Authorise with CreateResource and ListResource grants them without ownership
+	if err := Create(other, agent); err != nil {
+		t.Errorf("can: create with Authorise refused: %s", err)
+	}
+	if err := List(other, agent); err != nil {
+		t.Errorf("can: list with Authorise refused: %s", err)
+	}
+
+	// But other actions still require ownership
+	if err := Update(other, agent); err == nil {
+		t.Errorf("can: update page owned by another user allowed, want error")
+	}
+}

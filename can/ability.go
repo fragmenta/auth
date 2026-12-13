@@ -23,6 +23,10 @@ func Authorise(role int64, v Verb, id string) {
 
 // AuthoriseOwner adds this ability to the list of abilities for this role
 // for resources owned by this user.
+// With ManageResource, ownership is deliberately checked for every action, including create and list,
+// so callers pass the new record with its owner set, and users cannot create records they do not own.
+// To let a role create or list without owning a resource, add Authorise with CreateResource or ListResource.
+// With CreateResource or ListResource, ownership is never checked, so this is the same as Authorise.
 // Usage: can.AuthoriseOwner(role.Reader, can.ShowResource, "pages")
 func AuthoriseOwner(role int64, v Verb, id string) {
 	ability := &Ability{role: role, verb: v, identifier: id, ownership: true}
