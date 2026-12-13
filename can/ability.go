@@ -52,6 +52,11 @@ func (a *Ability) Allow(v Verb, r Resource, u User) error {
 		return errors.New("can: role not authorised")
 	}
 
+	// Fail if there is no resource to check against
+	if r == nil {
+		return errors.New("can: resource missing")
+	}
+
 	// Fail if resource id doesn't match
 	if a.identifier != Anything && a.identifier != r.ResourceID() {
 		return errors.New("can: resource not authorised")
@@ -68,7 +73,7 @@ func (a *Ability) Allow(v Verb, r Resource, u User) error {
 	}
 
 	// Now check ownership
-	if r == nil || !r.OwnedBy(u.UserID()) {
+	if !r.OwnedBy(u.UserID()) {
 		return errors.New("can: action not authorised")
 	}
 

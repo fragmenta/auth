@@ -211,3 +211,24 @@ func TestCanDoReleasesLock(t *testing.T) {
 		t.Fatalf("can: authorise blocked after a successful check")
 	}
 }
+
+// Test that a nil resource is refused rather than causing a panic
+func TestCanDoNilResource(t *testing.T) {
+	admin := &user{id: 1, role: Admin}
+	superadmin := &user{id: 10, role: SuperAdmin}
+	Authorise(Admin, ShowResource, PagesTable)
+	Authorise(SuperAdmin, ManageResource, Anything)
+
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("can: panic on nil resource: %v", r)
+		}
+	}()
+
+	if err := Show(nil, admin); err == nil {
+		t.Errorf("can: show nil resource allowed for admin, want error")
+	}
+	if err := Manage(nil, superadmin); err == nil {
+		t.Errorf("can: manage nil resource allowed for superadmin, want error")
+	}
+}
