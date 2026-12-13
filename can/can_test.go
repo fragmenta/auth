@@ -2,6 +2,7 @@ package can
 
 import (
 	"testing"
+	"time"
 )
 
 // Some mock structs for use in testing
@@ -185,5 +186,28 @@ func TestCanDo(t *testing.T) {
 	err = Show(p2, reader)
 	if err != nil {
 		t.Fatalf("can: failed block show page, %s", err)
+	}
+}
+
+// Test that a check which succeeds releases its lock, so abilities can still be added after it
+func TestCanDoReleasesLock(t *testing.T) {
+	admin := &user{id: 1, role: Admin}
+	p := &page{owner: 2, table: PagesTable}
+
+	done := make(chan error)
+	go func() {
+		Authorise(Admin, ManageResource, p.table)
+		err := Manage(p, admin)
+		Authorise(Reader, ShowResource, p.table)
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("can: failed to manage page as admin %s", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatalf("can: authorise blocked after a successful check")
 	}
 }
